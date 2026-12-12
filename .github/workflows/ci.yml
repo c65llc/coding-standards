@@ -90,6 +90,12 @@ jobs:
       - name: Syntax check (bash -n)
         run: make test-scripts
 
+      - name: Automated review gate tests
+        run: python3 -m unittest discover -s .github/actions/review-gate -p 'test_*.py'
+
+      - name: GitHub merge-gate rollout tests
+        run: ./scripts/test-github-gates.sh
+
       - name: Bootstrap functional tests
         run: ./scripts/test-bootstrap.sh
 

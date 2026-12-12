@@ -183,3 +183,7 @@ make check-agent-configs
 | `test-scripts` | Validate script syntax |
 | `generate-standards-lists` | Regenerate standards lists in agent configs |
 | `check-agent-configs` | Fail on agent-config drift (CI gate) |
+
+### `test-github-gates`
+
+Run the mock GitHub merge-gate rollout regressions. Included in `make test`.

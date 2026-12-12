@@ -1,4 +1,4 @@
-.PHONY: help ls setup sync-standards diff-standards check-standards update-standards setup-agents add-copilot-instructions doctor worktree-gc merge-standards lint-standards generate-standards-lists check-agent-configs website-dev website-build website-preview test-website test test-scripts test-bootstrap test-gh-task test-setup-safe test-lint-standards test-generate-standards-lists test-profiles test-worktree-gc test-website-csp test-containerized-dev
+.PHONY: help ls setup sync-standards diff-standards check-standards update-standards setup-agents add-copilot-instructions doctor worktree-gc merge-standards lint-standards generate-standards-lists check-agent-configs website-dev website-build website-preview test-website test test-scripts test-bootstrap test-gh-task test-setup-safe test-lint-standards test-generate-standards-lists test-profiles test-worktree-gc test-website-csp test-containerized-dev test-github-gates
 
 help: ## Show this help message
 	@echo "Standards Repository Management"
@@ -54,6 +54,7 @@ format: ## Format all markdown files (if formatter available)
 		echo "ℹ️  prettier not installed, skipping"
 
 test-scripts: ## Test setup and sync scripts
+	@python3 -m unittest discover -s .github/actions/review-gate -p 'test_*.py'
 	@echo "Syntax-checking all shell scripts (bash -n)..."
 	@fail=0; \
 	for f in $$(find scripts website/scripts -name '*.sh' 2>/dev/null) bin/gh-task install.sh; do \
@@ -96,7 +97,7 @@ test-website-csp: ## Run functional tests on the website CSP post-build step (ne
 test-containerized-dev: ## Run functional tests on the containerized-dev kit egress layer (setup-proxy.sh, egress sidecar entrypoint, compose contract)
 	@./scripts/test-containerized-dev.sh
 
-test: test-scripts test-bootstrap test-gh-task test-setup-safe test-lint-standards test-generate-standards-lists test-profiles test-worktree-gc test-website-csp test-containerized-dev ## Run all tests
+test: test-github-gates test-scripts test-bootstrap test-gh-task test-setup-safe test-lint-standards test-generate-standards-lists test-profiles test-worktree-gc test-website-csp test-containerized-dev ## Run all tests
 
 setup-agents: ## Setup AI agent configurations (Copilot, Aider, Codex)
 	@if [ -d ".standards" ]; then \
@@ -152,3 +153,6 @@ test-website: ## Build the website and run its tests (needs node and website/nod
 website-preview: ## Preview the production build locally
 	@cd website && npm run preview
 
+
+test-github-gates: ## Test GitHub merge-gate audit and explicit rollout behavior
+	@./scripts/test-github-gates.sh

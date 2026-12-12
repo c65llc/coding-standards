@@ -485,3 +485,16 @@ make check-agent-configs
 - a `catalog.tsv` row pointing at a file that does not exist, two rows for the same path, or a language standard with no triggers column — including when `catalog.tsv` is missing altogether (a non-language standards file without a row is only a `WARN`; its H1 title is used)
 
 The rendering and splicing functions live in `scripts/lib/standards-lists.sh` and can be sourced independently. Tests: `scripts/test-generate-standards-lists.sh`.
+
+## github-gates.sh
+
+Audit the solo engineer default-branch ruleset with
+`bash scripts/github-gates.sh --org ORGANIZATION`. Add `--apply` to create
+missing managed rulesets. Requires existing `gh` authentication and Python 3;
+refuses drift, preserves unrelated rules and skips archived repositories.
+See [shared merge gates](../guides/github-merge-gates.md).
+
+## test-github-gates.sh
+
+Run `bash scripts/test-github-gates.sh` for isolated mock-API regressions.
+No live repository is modified.
