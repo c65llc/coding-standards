@@ -1,0 +1,24 @@
+name: Current-head automated review
+description: Require completed automated review and resolved threads without a second human.
+inputs:
+  token:
+    description: Read-only token with pull-requests read access
+    required: true
+  pull-request:
+    description: Pull request number
+    required: true
+  head-sha:
+    description: Exact pull request head commit being checked
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Verify current-head automated review
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        REPOSITORY: ${{ github.repository }}
+        PULL_REQUEST: ${{ inputs.pull-request }}
+        HEAD_SHA: ${{ inputs.head-sha }}
+        REVIEW_GATE_PATH: ${{ github.action_path }}
+      run: python3 "$REVIEW_GATE_PATH/review_gate.py"

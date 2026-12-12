@@ -41,3 +41,19 @@ This is the solo engineer profile. Automated review and CI provide the review
 gates; GitHub must not require a different person to approve the author’s PR.
 Current-head automated review is a workflow obligation until the shared review
 check is installed; this ruleset alone does not inspect bot review receipts.
+
+
+## Automated review action
+
+Use `.github/actions/review-gate` from a reviewed, immutable commit in a PR's
+`CI Gate` job. Grant only `contents: read` and `pull-requests: read`. Pass the
+PR number and `github.event.pull_request.head.sha`; skip the action on trunk
+pushes. The action reads trusted Codex receipts or a completed Copilot review
+for that exact head and refuses unresolved threads. It polls for at most three
+minutes. Request a fresh automated review and rerun CI Gate if review is late.
+No human approval is needed. The action executes no code from PR comments.
+
+Metadata is bounded to the latest 100 comments/reviews and 100 review threads.
+Older receipts may require a fresh review; more than 100 threads fails closed
+and requires inspection before extending the reader. API errors retain the
+original cause and give an access/retry instruction.

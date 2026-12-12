@@ -1,0 +1,93 @@
+"""Require a trusted current-head automated review without human approval."""
+import json
+import os
+import re
+import sys
+import time
+import urllib.error
+import urllib.request
+
+CODEX = {'chatgpt-codex-connector', 'chatgpt-codex-connector[bot]'}
+COPILOT = {'copilot-pull-request-reviewer', 'copilot-pull-request-reviewer[bot]', 'Copilot'}
+RECEIPT = re.compile(r'<!-- codex-review-state:v1 (\{.*?\})\s*-->', re.DOTALL)
+QUERY = '''query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){headRefOid comments(last:100){nodes{author{login __typename} body}} reviews(last:100){nodes{author{login __typename} state commit{oid}}} reviewThreads(first:100){nodes{isResolved} pageInfo{hasNextPage}}}}}'''
+
+
+def trusted(item, logins):
+    """Return whether a metadata author is an allowed GitHub bot actor."""
+    author = item.get('author') or {}
+    return author.get('__typename') == 'Bot' and author.get('login') in logins
+
+
+def evaluate(pull_request, expected_head):
+    """Return (accepted, reason) for bounded trusted GitHub metadata.
+
+    Missing receipts, incomplete thread pagination, stale heads and unresolved
+    threads fail closed. No content from the PR is executed.
+    """
+    if pull_request.get('headRefOid') != expected_head:
+        return False, 'The PR head changed; run CI on the current commit.'
+    threads = pull_request['reviewThreads']
+    if threads['pageInfo']['hasNextPage']:
+        return False, 'More than 100 review threads exist; inspect all threads before retrying.'
+    if any(not thread['isResolved'] for thread in threads['nodes']):
+        return False, 'Resolve every review thread and rerun CI Gate.'
+    for comment in reversed(pull_request['comments']['nodes']):
+        if not trusted(comment, CODEX):
+            continue
+        match = RECEIPT.search(comment['body'])
+        if not match:
+            continue
+        try:
+            review = json.loads(match[1]).get('code_review', {})
+        except (ValueError, TypeError):
+            continue
+        if review.get('commit_sha') != expected_head:
+            continue
+        if review.get('status') == 'completed' and review.get('has_unresolved_findings') is False:
+            return True, 'Current-head automated review is clean.'
+        return False, 'Address the current Codex review findings and request a fresh review.'
+    for review in reversed(pull_request['reviews']['nodes']):
+        if trusted(review, COPILOT) and (review.get('commit') or {}).get('oid') == expected_head:
+            if review['state'] in ('APPROVED', 'COMMENTED'):
+                return True, 'Current-head automated review is clean.'
+            return False, 'Address the current Copilot review findings and request a fresh review.'
+    return False, 'Request automated review on the current commit, then rerun CI Gate.'
+
+
+def fetch(repository, number, token):
+    """Read metadata from GitHub with a read-only Actions token; preserve API errors."""
+    owner, name = repository.split('/')
+    payload = {'query': QUERY, 'variables': {'owner': owner, 'name': name, 'number': number}}
+    request = urllib.request.Request('https://api.github.com/graphql', json.dumps(payload).encode(),
+                                     {'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json'})
+    with urllib.request.urlopen(request, timeout=30) as response:
+        result = json.load(response)
+    if result.get('errors'):
+        raise ValueError('GitHub metadata query failed: ' + json.dumps(result['errors']))
+    return result['data']['repository']['pullRequest']
+
+
+def main():
+    """Poll briefly for review completion; never request a human approval."""
+    deadline = time.monotonic() + 180
+    reason = 'Automated review is pending.'
+    try:
+        while True:
+            data = fetch(os.environ['REPOSITORY'], int(os.environ['PULL_REQUEST']), os.environ['GH_TOKEN'])
+            accepted, reason = evaluate(data, os.environ['HEAD_SHA'])
+            if accepted:
+                print(reason)
+                return 0
+            if time.monotonic() >= deadline:
+                print('::error::' + reason)
+                return 1
+            print(reason, flush=True)
+            time.sleep(10)
+    except (ValueError, KeyError, TypeError, urllib.error.URLError) as error:
+        print('::error::Could not verify automated review: ' + str(error) + '. Check GitHub access and rerun CI Gate.')
+        return 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())
