@@ -282,6 +282,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      pull-requests: read
       actions: read
       contents: read
     steps:
@@ -333,3 +334,11 @@ jobs:
           if [ "$total_m" -gt "$CI_BUDGET_MINUTES" ]; then
             echo "::warning::This run used ${total_m} CI minutes, over the ${CI_BUDGET_MINUTES}-minute per-PR budget (arch-08 §3). Tighten .github/ci/routing.yml or move a heavy lane to nightly."
           fi
+
+      - name: Require current-head automated review
+        if: github.event_name == 'pull_request'
+        uses: c65llc/coding-standards/.github/actions/review-gate@11d4703010da55a5d4bf6d9279d10fbbcb359d32
+        with:
+          token: ${{ github.token }}
+          pull-request: ${{ github.event.pull_request.number }}
+          head-sha: ${{ github.event.pull_request.head.sha }}
