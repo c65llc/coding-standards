@@ -90,6 +90,9 @@ jobs:
       - name: Syntax check (bash -n)
         run: make test-scripts
 
+      - name: GitHub merge-gate rollout tests
+        run: ./scripts/test-github-gates.sh
+
       - name: Bootstrap functional tests
         run: ./scripts/test-bootstrap.sh
 

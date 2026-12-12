@@ -63,3 +63,13 @@ retires it.
 | [doc-lint-verification.md](doc-lint-verification.md) | historical | Verification record for PR #208 (doc-lint, document templates) |
 | [superpowers/specs/2026-10-17-standards-profiles-design.md](superpowers/specs/2026-10-17-standards-profiles-design.md) | live | Agreed profiles design |
 | [superpowers/plans/2026-10-22-standards-profiles-plan.md](superpowers/plans/2026-10-22-standards-profiles-plan.md) | historical | Implementation plan with dated review corrections |
+
+## Shared merge gate rollout
+
+| Document | Status | Notes |
+|----------|--------|-------|
+| [guides/github-merge-gates.md](guides/github-merge-gates.md) | live | Solo engineer gate policy and safe rollout |
+| [adr/0003-shared-github-merge-gates.md](adr/0003-shared-github-merge-gates.md) | live | Repository-scoped enforcement |
+| [specs/2026-12-12-shared-repository-gates.md](specs/2026-12-12-shared-repository-gates.md) | live | Rollout contract |
+| [plans/2026-12-12-shared-repository-gates.md](plans/2026-12-12-shared-repository-gates.md) | live | Rollout sequence |
+| [verification/2026-12-12-shared-repository-gates.md](verification/2026-12-12-shared-repository-gates.md) | historical | Policy tooling verification and remaining work |
