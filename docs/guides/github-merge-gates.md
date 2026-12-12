@@ -1,3 +1,8 @@
+---
+title: "Shared GitHub merge gates"
+description: "Solo engineer protections and safe repository rollout."
+---
+
 # Shared GitHub merge gates
 
 The same contract applies to every repository: focused PRs, automated review,
