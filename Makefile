@@ -54,6 +54,7 @@ format: ## Format all markdown files (if formatter available)
 		echo "ℹ️  prettier not installed, skipping"
 
 test-scripts: ## Test setup and sync scripts
+	@python3 -m unittest discover -s .github/actions/review-gate -p 'test_*.py'
 	@echo "Syntax-checking all shell scripts (bash -n)..."
 	@fail=0; \
 	for f in $$(find scripts website/scripts -name '*.sh' 2>/dev/null) bin/gh-task install.sh; do \
