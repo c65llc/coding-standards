@@ -66,6 +66,14 @@ Python, Java, Kotlin, Swift, Dart, TypeScript, JavaScript, Rust, Zig, Ruby, Ruby
 
 Sosta, Dopo and Wiki are part of [Pigeonpile](https://pigeonpile.com).
 
+## Repository merge gates
+
+Audit organization repositories with `bash scripts/github-gates.sh --org NAME`.
+After reviewing the policy, `--apply` creates missing managed rulesets and
+verifies them. Existing drift is reported for manual review, never overwritten.
+See [the rollout guide](docs/guides/github-merge-gates.md). Requires Bash, Python 3
+and an authenticated GitHub CLI with repository administration access.
+
 ## Documentation
 
 - [Quick Start](https://coding-standards.c65llc.com/getting-started/quick-start/)
