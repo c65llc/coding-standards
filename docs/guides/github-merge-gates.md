@@ -47,7 +47,6 @@ gates; GitHub must not require a different person to approve the author’s PR.
 Current-head automated review is a workflow obligation until the shared review
 check is installed; this ruleset alone does not inspect bot review receipts.
 
-
 ## Automated review action
 
 Use `.github/actions/review-gate` from a reviewed, immutable commit in a PR's
