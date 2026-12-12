@@ -61,3 +61,8 @@ Metadata is bounded to the latest 100 comments/reviews and 100 review threads.
 Older receipts may require a fresh review; more than 100 threads fails closed
 and requires inspection before extending the reader. API errors retain the
 original cause and give an access/retry instruction.
+
+Dispatched feature-branch CI must also enforce review: pass `github.sha` when
+there is no pull-request event and let the action resolve the unique open PR
+for that commit. Only default-branch runs may skip review. Missing or ambiguous
+PR associations fail closed; run the PR workflow to retry.

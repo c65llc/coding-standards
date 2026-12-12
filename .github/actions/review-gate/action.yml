@@ -5,8 +5,9 @@ inputs:
     description: Read-only token with pull-requests read access
     required: true
   pull-request:
-    description: Pull request number
-    required: true
+    description: Pull request number; resolved from the exact commit when omitted
+    required: false
+    default: ''
   head-sha:
     description: Exact pull request head commit being checked
     required: true

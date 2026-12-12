@@ -64,5 +64,23 @@ class ReviewGateTests(unittest.TestCase):
             self.assertEqual(gate.evaluate(data, 'abc')[0], accepted)
 
 
+
+class DispatchedReviewTests(unittest.TestCase):
+    def test_resolves_only_the_open_pr_for_the_exact_dispatched_head(self):
+        rows = [
+            {'number': 1, 'state': 'closed', 'head': {'sha': 'abc'}},
+            {'number': 2, 'state': 'open', 'head': {'sha': 'old'}},
+            {'number': 3, 'state': 'open', 'head': {'sha': 'abc'}},
+        ]
+        self.assertEqual(gate.select_pull_request(rows, 'abc'), 3)
+
+    def test_missing_or_ambiguous_pr_fails_closed(self):
+        for rows in [[], [{'number': n, 'state': 'open', 'head': {'sha': 'abc'}} for n in [1, 2]],
+                     [{'number': n, 'state': 'closed', 'head': {'sha': 'abc'}} for n in range(100)]]:
+            with self.subTest(rows=rows):
+                with self.assertRaises(ValueError):
+                    gate.select_pull_request(rows, 'abc')
+
+
 if __name__ == '__main__':
     unittest.main()

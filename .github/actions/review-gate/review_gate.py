@@ -68,13 +68,37 @@ def fetch(repository, number, token):
     return result['data']['repository']['pullRequest']
 
 
+def select_pull_request(rows, expected_head):
+    """Resolve exactly one open PR for a dispatched head; ambiguity fails closed."""
+    matching = [row['number'] for row in rows
+                if row.get('state') == 'open' and (row.get('head') or {}).get('sha') == expected_head]
+    if len(rows) >= 100 or len(matching) != 1:
+        raise ValueError('Could not resolve exactly one open PR for this commit; run the PR workflow or provide its number')
+    return matching[0]
+
+
+def resolve_pull_request(repository, expected_head, token):
+    """Read associated PR metadata for a workflow_dispatch commit."""
+    if not re.fullmatch(r'[0-9a-f]{40}', expected_head):
+        raise ValueError('Expected an exact 40-character commit SHA')
+    url = f'https://api.github.com/repos/{repository}/commits/{expected_head}/pulls?per_page=100'
+    request = urllib.request.Request(url, headers={
+        'Authorization': 'Bearer ' + token, 'Accept': 'application/vnd.github+json'})
+    with urllib.request.urlopen(request, timeout=30) as response:
+        rows = json.load(response)
+    return select_pull_request(rows, expected_head)
+
+
 def main():
     """Poll briefly for review completion; never request a human approval."""
     deadline = time.monotonic() + 180
     reason = 'Automated review is pending.'
     try:
+        number = os.environ.get('PULL_REQUEST', '')
+        if not number:
+            number = resolve_pull_request(os.environ['REPOSITORY'], os.environ['HEAD_SHA'], os.environ['GH_TOKEN'])
         while True:
-            data = fetch(os.environ['REPOSITORY'], int(os.environ['PULL_REQUEST']), os.environ['GH_TOKEN'])
+            data = fetch(os.environ['REPOSITORY'], int(number), os.environ['GH_TOKEN'])
             accepted, reason = evaluate(data, os.environ['HEAD_SHA'])
             if accepted:
                 print(reason)
