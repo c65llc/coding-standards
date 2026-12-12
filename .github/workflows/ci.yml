@@ -336,9 +336,9 @@ jobs:
           fi
 
       - name: Require current-head automated review
-        if: github.event_name == 'pull_request'
-        uses: c65llc/coding-standards/.github/actions/review-gate@11d4703010da55a5d4bf6d9279d10fbbcb359d32
+        if: github.event_name == 'pull_request' || github.ref != format('refs/heads/{0}', github.event.repository.default_branch)
+        uses: c65llc/coding-standards/.github/actions/review-gate@65bd4613f198fdeb1ad7963b98b3b6fde0e0b96c
         with:
           token: ${{ github.token }}
           pull-request: ${{ github.event.pull_request.number }}
-          head-sha: ${{ github.event.pull_request.head.sha }}
+          head-sha: ${{ github.event.pull_request.head.sha || github.sha }}
