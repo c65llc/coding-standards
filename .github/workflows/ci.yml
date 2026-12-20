@@ -343,7 +343,7 @@ jobs:
 
       - name: Require current-head automated review
         if: github.event_name == 'pull_request' || github.ref != format('refs/heads/{0}', github.event.repository.default_branch)
-        uses: c65llc/coding-standards/.github/actions/review-gate@65bd4613f198fdeb1ad7963b98b3b6fde0e0b96c
+        uses: c65llc/coding-standards/.github/actions/review-gate@1f75998501aa239d18d0047b9c028d06dafe3a49
         with:
           token: ${{ github.token }}
           pull-request: ${{ github.event.pull_request.number }}
