@@ -10,13 +10,39 @@ import urllib.request
 CODEX = {'chatgpt-codex-connector', 'chatgpt-codex-connector[bot]'}
 COPILOT = {'copilot-pull-request-reviewer', 'copilot-pull-request-reviewer[bot]', 'Copilot'}
 RECEIPT = re.compile(r'<!-- codex-review-state:v1 (\{.*?\})\s*-->', re.DOTALL)
-QUERY = '''query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){headRefOid comments(last:100){nodes{author{login __typename} body}} reviews(last:100){nodes{author{login __typename} state commit{oid}}} reviewThreads(first:100){nodes{isResolved} pageInfo{hasNextPage}}}}}'''
+# Codex's per-review result comment when a review finds nothing.
+CLEAN = re.compile(r'<!-- codex-review-receipt:v1 -->\s*Codex Review: Didn\'t find any major issues\.'
+                   r'.*?\*\*Reviewed commit:\*\* `([0-9a-f]{7,40})`', re.DOTALL)
+QUERY = '''query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){headRefOid comments(last:100){nodes{author{login __typename} body createdAt}} reviews(last:100){nodes{author{login __typename} state commit{oid} submittedAt}} reviewThreads(first:100){nodes{isResolved} pageInfo{hasNextPage}}}}}'''
 
 
 def trusted(item, logins):
     """Return whether a metadata author is an allowed GitHub bot actor."""
     author = item.get('author') or {}
     return author.get('__typename') == 'Bot' and author.get('login') in logins
+
+
+def clean_result_is_latest(pull_request, expected_head):
+    """Return whether Codex's newest result for this head is a clean one.
+
+    Codex sometimes completes a clean review but leaves the findings fields of its state
+    receipt null. Its result comment for that review still says it found nothing; accept
+    that only when no Codex findings review on the same head came after it.
+    """
+    clean_at = None
+    for comment in pull_request['comments']['nodes']:
+        if not trusted(comment, CODEX):
+            continue
+        match = CLEAN.search(comment.get('body') or '')
+        if match and expected_head.startswith(match[1]) and comment.get('createdAt'):
+            clean_at = max(clean_at or '', comment['createdAt'])
+    if clean_at is None:
+        return False
+    for review in pull_request['reviews']['nodes']:
+        if trusted(review, CODEX) and (review.get('commit') or {}).get('oid') == expected_head:
+            if not review.get('submittedAt') or review['submittedAt'] >= clean_at:
+                return False
+    return True
 
 
 def evaluate(pull_request, expected_head):
@@ -45,6 +71,10 @@ def evaluate(pull_request, expected_head):
         if review.get('commit_sha') != expected_head:
             continue
         if review.get('status') == 'completed' and review.get('has_unresolved_findings') is False:
+            return True, 'Current-head automated review is clean.'
+        if (review.get('status') == 'completed' and review.get('has_unresolved_findings') is None
+                and review.get('has_any_findings') is None
+                and clean_result_is_latest(pull_request, expected_head)):
             return True, 'Current-head automated review is clean.'
         return False, 'Address the current Codex review findings and request a fresh review.'
     for review in reversed(pull_request['reviews']['nodes']):

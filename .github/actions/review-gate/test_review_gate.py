@@ -14,12 +14,31 @@ def fixture():
             'reviewThreads': {'nodes': [], 'pageInfo': {'hasNextPage': False}}}
 
 
-def receipt(unresolved=False, sha='abc', author='chatgpt-codex-connector'):
+def receipt(unresolved=False, sha='abc', author='chatgpt-codex-connector', any_findings=None):
     import json
+    if sha == 'abc' and unresolved is None:
+        sha = HEAD
     state = {'code_review': {'commit_sha': sha, 'status': 'completed',
                              'has_unresolved_findings': unresolved}}
+    if unresolved is None:
+        state['code_review']['has_any_findings'] = any_findings
     return {'author': {'login': author, '__typename': 'Bot'},
             'body': '<!-- codex-review-state:v1 ' + json.dumps(state) + ' -->'}
+
+
+HEAD = 'eaf3af529b102303551014809a949d5d8126159a'
+CODEX_BOT = {'login': 'chatgpt-codex-connector[bot]', '__typename': 'Bot'}
+
+
+def clean_result(sha=HEAD[:10], author='chatgpt-codex-connector[bot]', at='2026-12-19T20:07:52Z'):
+    body = ('<!-- codex-review-receipt:v1 -->\n\nCodex Review: Didn\'t find any major issues. :rocket:\n\n'
+            '**Reviewed commit:** `' + sha + '`\n\n<details> <summary>About Codex</summary></details>')
+    return {'author': {'login': author, '__typename': 'Bot'}, 'body': body, 'createdAt': at}
+
+
+def with_head(data, head):
+    data['headRefOid'] = head
+    return data
 
 
 class ReviewGateTests(unittest.TestCase):
@@ -55,6 +74,36 @@ class ReviewGateTests(unittest.TestCase):
         data = fixture()
         data['comments']['nodes'] = [receipt()]
         self.assertFalse(gate.evaluate(data, 'old')[0])
+
+    def test_null_receipt_with_latest_clean_result_is_accepted(self):
+        data = with_head(fixture(), HEAD)
+        data['comments']['nodes'] = [receipt(None), clean_result()]
+        self.assertEqual(gate.evaluate(data, HEAD), (True, 'Current-head automated review is clean.'))
+
+    def test_null_receipt_without_a_clean_result_fails_closed(self):
+        for comments in [[receipt(None)],
+                         [receipt(None), clean_result(sha='0000000000')],
+                         [receipt(None), clean_result(author='author')],
+                         [receipt(None), {'author': CODEX_BOT, 'createdAt': '2026-12-19T20:00:00Z',
+                                          'body': '<!-- codex-review-receipt:v1 -->\n\n### Codex Review'}]]:
+            with self.subTest(comments=comments):
+                data = with_head(fixture(), HEAD)
+                data['comments']['nodes'] = comments
+                self.assertFalse(gate.evaluate(data, HEAD)[0])
+
+    def test_null_receipt_fails_when_a_findings_review_came_after_the_clean_result(self):
+        data = with_head(fixture(), HEAD)
+        data['comments']['nodes'] = [receipt(None), clean_result(at='2026-12-19T20:00:00Z')]
+        data['reviews']['nodes'] = [{'author': CODEX_BOT, 'state': 'COMMENTED', 'commit': {'oid': HEAD},
+                                     'submittedAt': '2026-12-19T20:05:00Z'}]
+        self.assertFalse(gate.evaluate(data, HEAD)[0])
+        data['reviews']['nodes'][0]['submittedAt'] = '2026-12-19T19:55:00Z'
+        self.assertTrue(gate.evaluate(data, HEAD)[0])
+
+    def test_null_receipt_with_findings_known_is_not_rescued(self):
+        data = with_head(fixture(), HEAD)
+        data['comments']['nodes'] = [receipt(None, any_findings=True), clean_result()]
+        self.assertFalse(gate.evaluate(data, HEAD)[0])
 
     def test_completed_copilot_review_is_accepted_but_changes_requested_is_not(self):
         for state, accepted in [('COMMENTED', True), ('APPROVED', True), ('CHANGES_REQUESTED', False)]:

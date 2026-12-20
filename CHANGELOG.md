@@ -12,6 +12,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Review gate accepts a clean Codex review with a blank receipt:** Codex
+  sometimes finishes a clean review but leaves `has_unresolved_findings` null
+  in its state receipt, which the gate rejected. The gate now also accepts a
+  completed receipt whose findings fields are both null when Codex's newest
+  result for the head is its "Didn't find any major issues" comment and no
+  Codex findings review on that head came after it. Everything else still
+  fails closed.
 - **Git hooks are no longer described as syncing (#251):** the `post-merge`
   hook only reports that standards have updates, and the docs now say so. The
   command it prints is now `./.standards/scripts/sync-standards.sh`, which
